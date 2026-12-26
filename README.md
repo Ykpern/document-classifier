@@ -1,126 +1,186 @@
 # Document Classifier
 
-Train a multinomial Naive Bayes text classifier from labeled documents with Laplace smoothing and log probabilities. Includes a small demonstration dataset.
+[![Tests](https://github.com/Ykpern/document-classifier/actions/workflows/tests.yml/badge.svg)](https://github.com/Ykpern/document-classifier/actions/workflows/tests.yml)
 
-## Run
+The example turns labelled short documents into a statistical text classifier. Its focus is understanding how vocabulary, class counts and evaluation produce a prediction, rather than treating classification as an external service.
 
-```sh
-python naive_bayes_model.py training.json 'invoice payment amount'
+## How it works
+
+The Naive Bayes model learns smoothed term frequencies and compares log scores by class. A held-out evaluation calculates accuracy and a confusion matrix; a second leave-one-out experiment retrains on all but one training row for each fold and checks predictions by label.
+
+```mermaid
+flowchart TD
+    A["Labelled documents"]
+    B["Fit and evaluate Naive Bayes"]
+    C["Run leave-one-out validation"]
+    D["Classification metrics"]
+    A --> B
+    A --> C
+    B --> D
+    C --> D
+    D --> E["CLI or local HTTP response"]
 ```
 
-## Test
+The two branches use the same input. `cross_validation.py` contributes its own findings to the report assembled by `classification_evaluation.py`, so the results can be inspected side by side.
+
+## Getting started
+
+**Requirements:** Python 3.12 (CI version). The repository has no third-party package installation step.
 
 ```sh
-python test_naive_bayes_model.py
+git clone https://github.com/Ykpern/document-classifier.git
+cd document-classifier
 ```
 
-This educational prototype uses Python 3.10+ and the standard library.
-
-## Design and implementation
-
-**Domain:** Statistical text classification
-
-Tokenize text, learn class-frequency counts and compute smoothed multinomial Naive Bayes log scores.
-
-## Data contract and behavior
-
-Training JSON is a list of label/text pairs. Predictions include the winning label and log scores for every trained class.
-
-## Repository structure
-
-| File | Responsibility |
-|---|---|
-| naive_bayes_model.py | Core implementation and application entry point |
-| README.md | Usage and project documentation |
-| test_naive_bayes_model.py | Automated functional checks |
-| .github/workflows/tests.yml | GitHub Actions workflow |
-
-## Test coverage
-
-Synthetic finance and technology classification examples.
-
-The test suite runs locally without third-party dependencies or production credentials. Continuous integration executes the same project-level test command.
-
-## Engineering trade-offs and next steps
-
-This repository is a self-contained implementation prototype. For a larger or production deployment: Add held-out datasets, precision/recall metrics, token normalization and model persistence.
-
-## Advanced workflow
-
-Train the document model, evaluate it on labeled holdout examples, calculate a confusion matrix and per-class precision/recall, and report predictions.
-
-The advanced workflow loads a structured scenario, executes the domain-specific pipeline, and returns a reproducible JSON report. It can be run independently of the original demonstration.
+Run the complete example without starting a server:
 
 ```sh
 python report_cli.py --input examples/scenario.json --output report.json
-python test_classification_evaluation.py
 ```
 
-### Extended structure
-
-| File | Responsibility |
-|---|---|
-| `classification_evaluation.py` | Domain-specific workflow and report logic |
-| `report_cli.py` | JSON scenario validation, CLI and atomic report writing |
-| `examples/scenario.json` | Reproducible input fixture |
-| `test_classification_evaluation.py` | Functional behavior, direct execution, CLI integration and malformed input tests |
-
-The scenario data is illustrative and can be changed locally. The original and extended test suites run independently in continuous integration.
-
-## Interactive development workbench
-
-Launch the local HTTP service to edit the scenario and view live execution results in a web interface.
-
-    python server.py --port 8000
-
-Open http://127.0.0.1:8000. The interface loads the sample scenario, validates JSON and invokes the domain-specific workflow through the local API. Results can be exported as JSON. The service binds to loopback and is intended for local development.
-
-### Local API
-
-| Method | Endpoint | Response |
-|---|---|---|
-| GET | /api/info | Project metadata |
-| GET | /api/scenario | Example input |
-| POST | /api/run | Workflow execution report |
-
-Integration verification: python test_server.py. The test starts an isolated local HTTP server, loads the frontend and scenario, submits a real workflow request, and checks invalid request handling.
-
-## Modular architecture and engineering analysis
-
-**Leave-one-out classifier validation with accuracy per label.** The domain-specific `cross_validation.py` module operates on the scenario data independently of the original implementation. Its result is included under `engineering_analysis` in every CLI and HTTP report. The analysis is local and uses the synthetic demonstration inputs in `examples/scenario.json`.
-
-| Module | Responsibility |
-|---|---|
-| `naive_bayes_model.py` | Core domain algorithms and models |
-| `classification_evaluation.py` | Scenario orchestration and combined report |
-| `cross_validation.py` | Leave-one-out classifier validation with accuracy per label |
-| `report_cli.py` | Offline command-line execution |
-| `server.py` | Local HTTP API and web workbench |
-| `client.py` | HTTP client with structured errors and report output |
-| `test_naive_bayes_model.py`, `test_classification_evaluation.py` | Core and scenario checks |
-| `test_cross_validation.py` | New analysis, report integration and input immutability |
-| `test_server.py`, `test_client.py` | Real local HTTP integration tests |
-
-Run the complete scenario offline:
+For the interactive workbench, start the local service:
 
 ```sh
-python report_cli.py --input examples/scenario.json
+python server.py --port 8000
 ```
 
-Alternatively, start `python server.py --port 8000` in one terminal and run the client in another:
+Visit <http://127.0.0.1:8000>. The page loads a sample scenario, lets you edit its JSON, sends it to the local workflow and displays the returned report. Use the export feature to save a JSON result.
+
+## Input and sample results
+
+`training` and `evaluation` are arrays of label/text pairs. Keep the evaluation labels known to the training set for meaningful metrics.
+
+| Field | Shape in the fixture |
+| --- | --- |
+| `training` | array (4 items; array) |
+| `evaluation` | array (3 items; array) |
+
+The shipped input in `examples/scenario.json` is reproduced below.
+
+```json
+{
+  "training": [
+    [
+      "tech",
+      "python code server"
+    ],
+    [
+      "tech",
+      "software api code"
+    ],
+    [
+      "finance",
+      "bank money invoice"
+    ],
+    [
+      "finance",
+      "payment invoice tax"
+    ]
+  ],
+  "evaluation": [
+    [
+      "tech",
+      "python code"
+    ],
+    [
+      "finance",
+      "bank invoice"
+    ],
+    [
+      "tech",
+      "server api"
+    ]
+  ]
+}
+```
+
+### What to look for in the report
+
+The values below come from an actual local run of the shipped fixture. Arrays and long objects are summarized where necessary; the full command output contains every field. Timings, random IDs or platform-dependent measurements can vary.
+
+| Result field | Meaning | Sample result |
+| --- | --- | --- |
+| `accuracy` | Held-out accuracy on supplied examples | `1.0` |
+| `confusion` | Held-out confusion matrix | `{"finance": {"finance": 1, "tech": 0}, "tech": {"finance": 0, "tech": 2}}` |
+| `engineering_analysis.folds` | Number of leave-one-out folds | `4` |
+
+The `engineering_analysis` section comes from `cross_validation.py`. It uses the assumptions described in the implementation notes above.
+
+### Experiment
+
+Add vocabulary to one class and evaluate a sentence mixing class terms. Compare the held-out result with the leave-one-out result.
+
+## Repository map
+
+| File or directory | Responsibility |
+| --- | --- |
+| [`naive_bayes_model.py`](naive_bayes_model.py) | Fit and evaluate Naive Bayes. |
+| [`classification_evaluation.py`](classification_evaluation.py) | Parse the current scenario and assemble the primary and independent reports. |
+| [`cross_validation.py`](cross_validation.py) | Run leave-one-out validation. |
+| [`examples/scenario.json`](examples/scenario.json) | Reproducible input used by the report and tests. |
+| `report_cli.py` | Offline JSON entry point, validation and optional atomic report output. |
+| `server.py` | Loopback HTTP API and static workbench assets. |
+| `client.py` | Local HTTP client with JSON responses and structured errors. |
+| `batch_runner.py` / `examples/batch.json` | Bounded concurrent execution and its runnable input. |
+| `dashboard/` | HTML, CSS and JavaScript for the scenario editor and report view. |
+| `test_*` | Standalone core tests plus scenario, analysis and integration verification. |
+| `.github/workflows/tests.yml` | CI commands for the repository. |
+
+## Local API and batch execution
+
+The service listens on loopback; it is for development rather than public deployment. While the server is running, the Python client can execute the same scenario through HTTP:
 
 ```sh
 python client.py --port 8000 --input examples/scenario.json --output report.json
 ```
 
-Run all tests with `python -m unittest discover` and the individual scripts listed in CI (the original assertion-based checks also run as standalone scripts).
+| Method | Endpoint | Behavior |
+| --- | --- | --- |
+| `GET` | `/api/info` | Project title and request-size metadata. |
+| `GET` | `/api/scenario` | Complete sample scenario. |
+| `POST` | `/api/run` | Accept one JSON scenario and return its report. |
+| `POST` | `/api/batch` | Accept `{ "items": [...], "workers": 2 }` and return ordered per-scenario results. |
 
-## Concurrent scenario batches
+Example of an equivalent request in PowerShell (with the server running):
 
-`batch_runner.py` executes a bounded batch of up to 16 scenarios with up to four workers. Results retain input order, each successful scenario has a canonical SHA-256 input fingerprint, and an invalid entry does not abort unrelated entries. Example:
+```powershell
+curl.exe -s -H "Content-Type: application/json" --data-binary "@examples/scenario.json" http://127.0.0.1:8000/api/run
+```
+
+Run several scenarios locally without HTTP:
 
 ```sh
 python batch_runner.py examples/batch.json --workers 2
 ```
 
-The local HTTP API also accepts `POST /api/batch` with `{"items": [...], "workers": 2}`. Each item has an `id` and a `scenario` object. The client exposes `ScenarioClient.batch(items, workers)`; `test_batch_runner.py` verifies both local execution and live HTTP transport. Inputs and reports are not persisted unless an output is explicitly requested.
+Each batch entry includes a unique ID and a scenario object. The batch runner accepts up to sixteen scenarios and four workers, preserves input order, isolates invalid entries and includes a SHA-256 fingerprint of each successful input. No report is written unless an output path is explicitly requested.
+
+## Tests
+
+Core checks: Synthetic finance and technology classification examples.
+
+The scenario and `cross_validation.py` tests check sample-specific behavior, the merged report and preservation of the input. Server and client tests make real loopback HTTP requests; the batch tests cover bounded execution, order and failure isolation.
+
+A regression check from [`test_cross_validation.py`](test_cross_validation.py) pins the following sample expectations (excerpt):
+
+```python
+self.assertEqual(report['folds'], 4)
+self.assertEqual(len(report['per_label_accuracy']), 2)
+```
+
+Run the same standalone test scripts configured in GitHub Actions:
+
+```sh
+python test_naive_bayes_model.py
+python test_classification_evaluation.py
+python test_server.py
+python test_cross_validation.py
+python test_client.py
+python test_batch_runner.py
+```
+
+## Scope and trade-offs
+
+The corpus is intentionally tiny; accuracy on these examples is not evidence of generalization or production NLP quality.
+
+A natural next step would be to add held-out datasets, precision/recall metrics, token normalization and model persistence.
