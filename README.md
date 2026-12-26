@@ -8,20 +8,26 @@ The example turns labelled short documents into a statistical text classifier. I
 
 The Naive Bayes model learns smoothed term frequencies and compares log scores by class. A held-out evaluation calculates accuracy and a confusion matrix; a second leave-one-out experiment retrains on all but one training row for each fold and checks predictions by label.
 
+### Classifier training and leave-one-out evaluation
+
+Held-out evaluation and leave-one-out evaluation use different splits; the diagram distinguishes them rather than implying they are one training run.
+
 ```mermaid
 flowchart TD
-    A["Labelled documents"]
-    B["Fit and evaluate Naive Bayes"]
-    C["Run leave-one-out validation"]
-    D["Classification metrics"]
-    A --> B
-    A --> C
-    B --> D
-    C --> D
-    D --> E["CLI or local HTTP response"]
+    A["Labelled training corpus"] --> B["Tokenize and count terms per class"]
+    B --> C["Fit smoothed Naive Bayes model"]
+    C --> D["Predict held-out evaluation documents"]
+    D --> E["Accuracy and confusion matrix"]
+    A --> F{"Next leave-one-out fold?"}
+    F -->|Yes| G["Remove one training row"]
+    G --> H["Refit model on remaining rows"]
+    H --> I["Predict omitted row"]
+    I --> J["Record expected and predicted labels"]
+    J --> F
+    F -->|No| K["Calculate per-label fold accuracy"]
+    E --> L["Classification evaluation report"]
+    K --> L
 ```
-
-The two branches use the same input. `cross_validation.py` contributes its own findings to the report assembled by `classification_evaluation.py`, so the results can be inspected side by side.
 
 ## Getting started
 
