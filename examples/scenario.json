@@ -1,0 +1,34 @@
+{
+  "training": [
+    [
+      "tech",
+      "python code server"
+    ],
+    [
+      "tech",
+      "software api code"
+    ],
+    [
+      "finance",
+      "bank money invoice"
+    ],
+    [
+      "finance",
+      "payment invoice tax"
+    ]
+  ],
+  "evaluation": [
+    [
+      "tech",
+      "python code"
+    ],
+    [
+      "finance",
+      "bank invoice"
+    ],
+    [
+      "tech",
+      "server api"
+    ]
+  ]
+}
